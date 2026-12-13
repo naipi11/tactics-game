@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Tactics — a floating-island board of fire and crystal</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #160a12; overflow: hidden;
+    font-family: Georgia, 'Times New Roman', serif; color: #f3e2c7; }
+  #stage { position: relative; width: 100vw; height: 100vh; }
+  canvas#board { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .panel { position: absolute; background: rgba(24,12,20,.82);
+    border: 1px solid rgba(255,176,102,.45); border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.4);
+    backdrop-filter: blur(3px); }
+  #topbar { top: 12px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 18px; padding: 8px 20px;
+    white-space: nowrap; z-index: 5; }
+  #topbar .brand { font-size: 19px; letter-spacing: 3px; color: #ffd9a0;
+    text-shadow: 0 0 12px rgba(255,140,40,.8); }
+  #topbar .stat { font-size: 15px; color: #e8cfa8; }
+  #topbar .stat b { color: #fff3dd; font-size: 17px; }
+  #topbar .cyan { color: #8fe8ff; } #topbar .ember { color: #ffb066; }
+  button { font-family: inherit; cursor: pointer; color: #ffe9c9;
+    background: linear-gradient(180deg, #5a2c1e, #3a1a14);
+    border: 1px solid rgba(255,176,102,.65); border-radius: 8px;
+    padding: 7px 14px; font-size: 14px; letter-spacing: 1px;
+    transition: filter .12s, transform .12s; }
+  button:hover:not(:disabled) { filter: brightness(1.35); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .38; cursor: default; }
+  button.primary { background: linear-gradient(180deg, #b3541e, #7c2d12);
+    font-size: 17px; padding: 12px 26px; letter-spacing: 2px;
+    box-shadow: 0 0 18px rgba(255,120,30,.45); }
+  button.cool { background: linear-gradient(180deg, #175263, #0d3342);
+    border-color: rgba(120,220,255,.6); }
+  #card { left: 16px; bottom: 16px; width: 272px; padding: 14px 16px; z-index: 5; }
+  #card h2 { font-size: 21px; letter-spacing: 1px; color: #fff3dd; }
+  #card .role { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; margin: 2px 0 8px; }
+  #card .hpbar { height: 12px; border-radius: 6px; background: #2a1210;
+    border: 1px solid rgba(255,200,140,.4); overflow: hidden; margin-bottom: 8px; }
+  #card .hpfill { height: 100%; background: linear-gradient(90deg,#37d99a,#a8ffb0);
+    transition: width .3s; }
+  #card .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; font-size: 14px; }
+  #card .grid span { color: #cdb28c; } #card .grid b { color: #fff3dd; float: right; }
+  #card .skill { margin-top: 9px; font-size: 13.5px; line-height: 1.45; color: #e8cfa8;
+    border-top: 1px solid rgba(255,176,102,.3); padding-top: 8px; }
+  #card .skill b { color: #ffd9a0; }
+  #card .row { display: flex; gap: 8px; margin-top: 11px; }
+  #card .row button { flex: 1; }
+  #preview { margin-top: 9px; font-size: 14px; min-height: 20px; color: #ffb3a0; }
+  #actions { right: 16px; bottom: 16px; padding: 14px; z-index: 5;
+    display: flex; flex-direction: column; gap: 9px; align-items: stretch; }
+  #actions .hint { font-size: 12.5px; color: #cdb28c; text-align: center; line-height: 1.5; }
+  #log { right: 16px; top: 74px; width: 252px; padding: 10px 14px; z-index: 4;
+    font-size: 13px; line-height: 1.55; color: #e0c9a4; }
+  #log div b.cyan { color: #8fe8ff; } #log div b.ember { color: #ffb066; }
+  #overlay { position: absolute; inset: 0; z-index: 8; display: none;
+    flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 30px;
+    text-align: center; pointer-events: none; }
+  #overlay .box { pointer-events: auto; }
+  #title-main { font-size: 76px; letter-spacing: 10px; line-height: 1.02;
+    color: #fff0d6; text-shadow: 0 0 34px rgba(255,120,30,.95), 0 4px 0 #5a1e08, 0 8px 26px rgba(0,0,0,.8); }
+  #title-sub { font-size: 21px; letter-spacing: 6px; color: #ffd9a0; margin: 10px 0 4px;
+    text-shadow: 0 2px 10px rgba(0,0,0,.9); }
+  #title-lore { font-size: 16.5px; color: #f0dcc0; max-width: 640px; line-height: 1.55;
+    margin: 12px auto 20px; text-shadow: 0 2px 8px #000;
+    background: rgba(20,8,14,.55); border-radius: 12px; padding: 10px 18px; }
+  .diffrow { display: flex; gap: 10px; justify-content: center; margin-bottom: 16px; }
+  .diffrow button.sel { background: linear-gradient(180deg,#b3541e,#7c2d12);
+    box-shadow: 0 0 14px rgba(255,140,40,.7); color: #fff; }
+  #endgrade { font-size: 130px; line-height: 1; color: #ffd76a;
+    text-shadow: 0 0 44px rgba(255,180,40,.95), 0 6px 0 #6a3405, 0 10px 30px rgba(0,0,0,.85); }
+  #endtitle { font-size: 46px; letter-spacing: 8px; color: #fff0d6;
+    text-shadow: 0 0 26px rgba(255,120,30,.9), 0 4px 14px #000; }
+  #endstats { font-size: 18px; line-height: 1.7; color: #f3e2c7; margin: 14px 0 22px;
+    text-shadow: 0 2px 8px #000; background: rgba(20,8,14,.55);
+    border-radius: 12px; padding: 10px 22px; }
+  .hidden { display: none !important; }
+  #title-box { display: flex; flex-direction: column; align-items: center; height: 100%; }
+  #title-box.hidden { display: none !important; }
+  #title-lore { margin-top: auto; }
+  #end-box { margin-top: 58px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="board" width="1280" height="720"></canvas>
+
+  <div id="topbar" class="panel">
+    <span class="brand">EMBERFALL</span>
+    <span class="stat">Turn <b id="ui-turn">1</b></span>
+    <span class="stat cyan">Crystal <b id="ui-ally">4</b></span>
+    <span class="stat ember">Ember <b id="ui-foe">4</b></span>
+    <span class="stat" id="ui-phase">Your move</span>
+    <button id="btn-mute" title="Mute (M)">Sound on</button>
+    <button id="btn-restart" title="Restart (R)">Restart</button>
+  </div>
+
+  <div id="log" class="panel"></div>
+
+  <div id="card" class="panel hidden">
+    <h2 id="card-name">Knight</h2>
+    <div class="role" id="card-role">Crystal Vanguard</div>
+    <div class="hpbar"><div class="hpfill" id="card-hpfill"></div></div>
+    <div class="grid">
+      <div><span>Health</span><b id="card-hp">34/34</b></div>
+      <div><span>Attack</span><b id="card-atk">11</b></div>
+      <div><span>Move</span><b id="card-move">3</b></div>
+      <div><span>Range</span><b id="card-range">1</b></div>
+      <div><span>Terrain</span><b id="card-terrain">Plain</b></div>
+      <div><span>Status</span><b id="card-status">Ready</b></div>
+    </div>
+    <div class="skill" id="card-skill"></div>
+    <div id="preview"></div>
+    <div class="row">
+      <button id="btn-skill" class="cool">Skill</button>
+      <button id="btn-wait">Wait</button>
+    </div>
+  </div>
+
+  <div id="actions" class="panel">
+    <button id="btn-end" class="primary">END TURN</button>
+    <div class="hint">Click a hero, then a blue tile to move,<br>
+      a red foe to strike. Tab cycles heroes,<br>Space waits, Enter ends the turn.</div>
+  </div>
+
+  <div id="overlay">
+    <div class="box" id="title-box">
+      <div id="title-main">EMBERFALL<br>TACTICS</div>
+      <div id="title-sub">CRYSTAL &nbsp;·&nbsp; AGAINST &nbsp;·&nbsp; EMBER</div>
+      <div id="title-lore">At dusk the caldera lifts one last island of war. Four crystal
+        heroes hold the western rim; the ember host burns on the east. Take the high
+        ground, shelter behind crystal, and break them before the island falls.</div>
+      <div class="diffrow">
+        <button data-diff="easy">Easy · 3 foes</button>
+        <button data-diff="normal" class="sel">Normal · 4 foes</button>
+        <button data-diff="hard">Hard · 5 foes</button>
+      </div>
+      <button id="btn-begin" class="primary">BEGIN THE BATTLE</button>
+    </div>
+    <div class="box hidden" id="end-box">
+      <div id="endtitle">VICTORY</div>
+      <div id="endgrade">S</div>
+      <div id="endstats"></div>
+      <div class="diffrow">
+        <button data-diff="easy">Easy</button>
+        <button data-diff="normal" class="sel">Normal</button>
+        <button data-diff="hard">Hard</button>
+      </div>
+      <button id="btn-again" class="primary">FIGHT AGAIN</button>
+    </div>
+  </div>
+</div>
+<script src="src/audio.js"></script>
+<script src="src/rules.js"></script>
+<script src="src/render.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
